@@ -55,7 +55,7 @@ def _linear_quant() -> str | None:
 
     name = getattr(get_server_args(), "true_on_policy_contract", None)
     contract = {c.name: c for c in all_true_on_policy_contracts()}.get(name)
-    fmt = contract.linear_quant if contract is not None else None
+    fmt = contract.kernel_format if contract is not None else None
     if fmt is not None:
         logger.warning(f"Miles plugin: Qwen3 dense projections run the {fmt} W+A kernels ({name})")
     return fmt
@@ -96,7 +96,7 @@ def _mx_linear_apply(original, self, layer, x, bias=None, *args, **kwargs):
     from miles.kernels.quant.mx_linear import mx_linear_inference
 
     assert bias is None and not args and not kwargs, (bias, args, kwargs)
-    return mx_linear_inference(x, cached)
+    return mx_linear_inference(x, cached, _linear_quant())
 
 
 def register() -> None:

@@ -10,6 +10,7 @@ TrueOnPolicyContractName = Literal[
     "qwen3_dense_blackwell_mxfp8_true_on_policy_v1",
     "qwen3_dense_blackwell_mxfp4_true_on_policy_v1",
     "qwen3_dense_blackwell_nvfp4_true_on_policy_v1",
+    "qwen3_dense_blackwell_nvfp4_4over6_true_on_policy_v1",
 ]
 ModelFamily = Literal["qwen3_dense", "qwen3_moe", "qwen3_next"]
 KernelContract = Literal["qwen3_dense_sglang_math"]
@@ -34,6 +35,12 @@ class TrueOnPolicyContractSchema:
     disable_megatron_sequence_parallel: bool
     # None: bf16 linear layers
     linear_quant: LinearQuant | None = None
+    # nvfp4 only: Four Over Six block scales on the activations
+    four_over_six: bool = False
+
+    def __post_init__(self):
+        if self.four_over_six and self.linear_quant != "nvfp4":
+            raise ValueError(f"{self.name}: four_over_six needs linear_quant nvfp4")
 
 
 # Qwen3 dense on Hopper (SM90), FlashAttention-3 on both sides. The trainer matches an SGLang prefill
@@ -74,4 +81,10 @@ QWEN3_DENSE_BLACKWELL_MXFP4_TRUE_ON_POLICY_V1_SCHEMA = replace(
 )
 QWEN3_DENSE_BLACKWELL_NVFP4_TRUE_ON_POLICY_V1_SCHEMA = replace(
     QWEN3_DENSE_BLACKWELL_BF16_TRUE_ON_POLICY_V1_SCHEMA, name="qwen3_dense_blackwell_nvfp4_true_on_policy_v1", linear_quant="nvfp4"
+)
+QWEN3_DENSE_BLACKWELL_NVFP4_4OVER6_TRUE_ON_POLICY_V1_SCHEMA = replace(
+    QWEN3_DENSE_BLACKWELL_BF16_TRUE_ON_POLICY_V1_SCHEMA,
+    name="qwen3_dense_blackwell_nvfp4_4over6_true_on_policy_v1",
+    linear_quant="nvfp4",
+    four_over_six=True,
 )

@@ -31,6 +31,21 @@ def test_quantized_contracts_are_the_blackwell_contract_with_a_format(fmt):
     )
 
 
+def test_four_over_six_contract_is_nvfp4_with_the_flag():
+    from miles.true_on_policy.contracts import (
+        QWEN3_DENSE_BLACKWELL_NVFP4_TRUE_ON_POLICY_V1,
+        get_true_on_policy_contract,
+    )
+
+    contract = get_true_on_policy_contract("qwen3_dense_blackwell_nvfp4_4over6_true_on_policy_v1")
+    assert contract.linear_quant == "nvfp4" and contract.kernel_format == "nvfp4_4over6"
+    nvfp4 = QWEN3_DENSE_BLACKWELL_NVFP4_TRUE_ON_POLICY_V1
+    assert nvfp4.kernel_format == "nvfp4"
+    assert replace(contract.schema, name=nvfp4.name, four_over_six=False) == nvfp4.schema
+    with pytest.raises(ValueError):
+        replace(nvfp4.schema, linear_quant="mxfp8", four_over_six=True)
+
+
 @pytest.mark.parametrize(
     "prefix,expected",
     [
