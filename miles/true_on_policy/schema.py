@@ -11,6 +11,8 @@ TrueOnPolicyContractName = Literal[
     "qwen3_dense_blackwell_mxfp4_true_on_policy_v1",
     "qwen3_dense_blackwell_nvfp4_true_on_policy_v1",
     "qwen3_dense_blackwell_nvfp4_4over6_true_on_policy_v1",
+    "qwen3_dense_blackwell_nvfp4_mixed_true_on_policy_v1",
+    "qwen3_dense_blackwell_nvfp4_4over6_mixed_true_on_policy_v1",
 ]
 ModelFamily = Literal["qwen3_dense", "qwen3_moe", "qwen3_next"]
 KernelContract = Literal["qwen3_dense_sglang_math"]
@@ -37,10 +39,17 @@ class TrueOnPolicyContractSchema:
     linear_quant: LinearQuant | None = None
     # nvfp4 only: Four Over Six block scales on the activations
     four_over_six: bool = False
+    # mixed precision: the last ``linear_quant_tail_fraction`` of decoder layers (rounded to nearest) run
+    # ``linear_quant_tail`` instead
+    linear_quant_tail: LinearQuant | None = None
+    linear_quant_tail_fraction: float = 0.0
 
     def __post_init__(self):
-        if self.four_over_six and self.linear_quant != "nvfp4":
-            raise ValueError(f"{self.name}: four_over_six needs linear_quant nvfp4")
+        if self.four_over_six and (self.linear_quant != "nvfp4" or self.linear_quant_tail == "nvfp4"):
+            raise ValueError(f"{self.name}: four_over_six needs linear_quant nvfp4 and a non-nvfp4 tail")
+        tail, fraction = self.linear_quant_tail, self.linear_quant_tail_fraction
+        if (fraction != 0.0) if tail is None else (self.linear_quant is None or not 0.0 < fraction <= 1.0):
+            raise ValueError(f"{self.name}: a linear_quant_tail needs a linear_quant and a fraction in (0, 1]")
 
 
 # Qwen3 dense on Hopper (SM90), FlashAttention-3 on both sides. The trainer matches an SGLang prefill
@@ -86,5 +95,18 @@ QWEN3_DENSE_BLACKWELL_NVFP4_4OVER6_TRUE_ON_POLICY_V1_SCHEMA = replace(
     QWEN3_DENSE_BLACKWELL_BF16_TRUE_ON_POLICY_V1_SCHEMA,
     name="qwen3_dense_blackwell_nvfp4_4over6_true_on_policy_v1",
     linear_quant="nvfp4",
+    four_over_six=True,
+)
+# Mixed precision: the last sixth of the decoder layers in MXFP8, as in Thinking Machines' 4-bit recipe
+# (Qwen3-4B: layers 30-35)
+QWEN3_DENSE_BLACKWELL_NVFP4_MIXED_TRUE_ON_POLICY_V1_SCHEMA = replace(
+    QWEN3_DENSE_BLACKWELL_NVFP4_TRUE_ON_POLICY_V1_SCHEMA,
+    name="qwen3_dense_blackwell_nvfp4_mixed_true_on_policy_v1",
+    linear_quant_tail="mxfp8",
+    linear_quant_tail_fraction=1 / 6,
+)
+QWEN3_DENSE_BLACKWELL_NVFP4_4OVER6_MIXED_TRUE_ON_POLICY_V1_SCHEMA = replace(
+    QWEN3_DENSE_BLACKWELL_NVFP4_MIXED_TRUE_ON_POLICY_V1_SCHEMA,
+    name="qwen3_dense_blackwell_nvfp4_4over6_mixed_true_on_policy_v1",
     four_over_six=True,
 )
